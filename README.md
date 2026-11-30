@@ -42,3 +42,4 @@ Each skill and agent is symlinked into `~/.claude`, and one you already have wit
 | `/release` (experimental) | Plans how a change is tested and switched on in production |
 | `/cleanup` | Frees disk space by removing worktrees whose PRs are merged or closed |
 | `/headache` | Answers with the point first and the detail after |
+| `/vibecoding-help` | Catches you up on something Claude built while you weren't following: what it is, what it holds, how it gets filled |
