@@ -1,21 +1,28 @@
 #!/bin/bash
 # Prints one line per PR that needs my review: a review request, a head that moved since my last review, or a
-# dismissed review. Run it from the repo's checkout. State lives in $TMPDIR so a re-armed watch stays quiet, and
-# --fresh clears it so the first poll lists everything already waiting.
+# dismissed review, as "<event> <owner/name>#<number> <head sha>". Pass the repos to watch as owner/name; with none it
+# watches the checkout it runs from. State lives in $TMPDIR so a re-armed watch stays quiet, and --fresh clears it so the
+# first poll lists everything already waiting.
 set -o pipefail
 export LC_ALL=C
+fresh=
+[ "$1" = --fresh ] && { fresh=1; shift; }
 me=$(gh api user --jq .login) || exit 1
-read -r owner name < <(gh repo view --json owner,name --jq '"\(.owner.login) \(.name)"') || exit 1
-state="${TMPDIR:-/tmp}/pr-loop-$owner-$name.state"
-[ "$1" = --fresh ] && rm -f "$state"
+repos=("$@")
+if [ ${#repos[@]} -eq 0 ]; then
+  repos=("$(gh repo view --json nameWithOwner --jq .nameWithOwner)") || exit 1
+fi
+state="${TMPDIR:-/tmp}/pr-loop-$(IFS=+; echo "${repos[*]}" | tr / -).state"
+[ -n "$fresh" ] && rm -f "$state"
 touch "$state"
 failing=
 
-poll() {
+poll_repo() {
+  local repo=$1
   {
-    gh pr list --search "review-requested:@me draft:false" \
+    gh pr list -R "$repo" --search "review-requested:@me draft:false" \
       --json number,headRefOid --jq '.[] | "review-requested #\(.number) \(.headRefOid)"' &&
-    gh api graphql -f owner="$owner" -f name="$name" -f me="$me" -f query='
+    gh api graphql -f owner="${repo%/*}" -f name="${repo#*/}" -f me="$me" -f query='
       query($owner: String!, $name: String!, $me: String!) { repository(owner: $owner, name: $name) {
         pullRequests(states: OPEN, first: 100, orderBy: {field: UPDATED_AT, direction: DESC}) {
           nodes { number isDraft headRefOid reviews(last: 1, author: $me) { nodes { state commit { oid } } } } } } }' \
@@ -23,7 +30,13 @@ poll() {
         | if .state == "DISMISSED" then "review-dismissed #\($pr.number) \($pr.headRefOid)"
           elif .state != "APPROVED" and .commit.oid != $pr.headRefOid then "moved-since-my-review #\($pr.number) \($pr.headRefOid)"
           else empty end'
-  } | sort
+  } | sed "s|#|$repo#|"
+}
+
+poll() {
+  for repo in "${repos[@]}"; do
+    poll_repo "$repo" || return 1
+  done | sort
 }
 
 while true; do
