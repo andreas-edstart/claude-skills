@@ -1,6 +1,6 @@
 ---
 name: cleanup
-description: Free disk space by removing scratch worktrees and worktrees whose PRs are merged or closed. Use when the disk fills, a build dies on "No space left on device", or when asked to clean up worktrees.
+description: Free disk space by removing scratch worktrees, worktrees whose PRs are merged or closed, and worktrees with no commits of their own. Use when the disk fills, a build dies on "No space left on device", or when asked to clean up worktrees.
 ---
 
 # Cleanup
@@ -9,7 +9,8 @@ description: Free disk space by removing scratch worktrees and worktrees whose P
 2. Remove:
    - scratch worktrees a session made for itself, such as a detached checkout made to run a proving test
    - worktrees whose branch has PRs and all of them are merged or closed
-3. Keep everything else: the main checkout, a branch with an open PR, a branch with no PR (live local work, pushed or not), a detached worktree with commits on no branch, and these, which I've asked to keep:
+   - worktrees whose branch has no commit of its own, uncommitted changes or not: its tip is already on master (`git merge-base --is-ancestor <branch> origin/master`)
+3. Keep everything else: the main checkout, a branch with an open PR, a branch with no PR that has commits not on master (live local work, pushed or not), a detached worktree with commits on no branch, and these, which I've asked to keep:
    - `custody-manual`
    Never cut on creation date. That once removed `custody-manual`, and it had to be recreated.
 4. Before removing a worktree with uncommitted changes, back them up, untracked files included: `git add -A -N && git diff HEAD --binary > /Users/me/work/platform/worktrees/backups/<worktree>.patch`.
